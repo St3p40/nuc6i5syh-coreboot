@@ -6,9 +6,10 @@ Payload: **EDK2 (MrChromebox UEFIPAYLOAD) + SMMSTORE**.
 
 **Status: runs on the NUC.** WiFi, NVMe boot, SATA, USB, Bluetooth, audio,
 EFI variables and the firmware framebuffer are verified. The IT8607 HWM fan
-control is enabled: the fan stays off below 65 °C, then starts gently and
-follows a smoothed curve up to full speed at 90 °C
-(`tools/nuc-fan.py` + `tools/nuc-fan.service`). Consumer IR works through a
+is controlled by an **SMM driver in coreboot** (PCH TCO periodic SMI every
+1.2 s, CPU temperature via `IA32_THERM_STATUS`, the same quiet curve as
+before); `tools/nuc-fan.py` + `tools/nuc-fan.service` are retired/disabled
+(kept only as a userspace fallback). Consumer IR works through a
 userspace NEC/NECX decoder (`tools/nuc-ir.py` + `tools/nuc-ir.service`,
 tested with the 24-key RGB LED strip remote; the in-kernel `ite-cir` driver
 is unreliable on this board). A live decoder is in `tools/nuc-ir-test.py`.
@@ -26,7 +27,7 @@ disabled in `romstage.c`.
 ```
 port/                the board port (tracked)
   src/mainboard/intel/nuc6i5syh/
-patch/               SoC-side workaround for this board (applied in coreboot/)
+patch/               SoC workarounds + SMM fan hook patch (applied in coreboot/)
 configs/             defconfigs (EDK2 default, SeaBIOS, LinuxBoot)
 tools/               flash_layout.txt, flash_internal.sh, splice_bios.py,
                      layout.sh, make_full_image.py, gen_gpio_from_pinctrl.py,
@@ -57,7 +58,8 @@ from `3rdparty/intel-microcode`).
 # with the host gcc, so its exact bytes (and the final SHA-256) depend on
 # the build host/compiler (see the Images section).
 git clone --depth 1 --branch 26.09 https://review.coreboot.org/coreboot.git coreboot
-git -C coreboot apply ../patch/0001-soc-intel-skylake-nuc6i5syh.patch
+git -C coreboot apply ../patch/0001-soc-intel-skylake-nuc6i5syh.patch \
+                      ../patch/0002-smm-fan-tco.patch
 git -C coreboot submodule update --init --depth 1 --checkout 3rdparty/fsp \
     3rdparty/intel-microcode 3rdparty/blobs 3rdparty/libgfxinit \
     3rdparty/libhwbase 3rdparty/vboot 3rdparty/ffs
@@ -81,17 +83,18 @@ table below for their SHA-256).
 
 ## Images
 
-Current image, **built on the NUC itself** (Arch Linux, gcc 16.2, 2026-12-28,
-flashed and verified; warm boot 1.85 s):
+Current image, **built on the NUC itself** (Arch Linux, gcc 16.2, 2026-12-28)
+with the SMM fan controller, flashed and verified (warm boot 1.82 s):
 
 | File (build output, not tracked) | SHA-256 |
 |---|---|
-| `coreboot/build/coreboot.rom` (BIOS only) | `9d816e1d5c625e4bdd0b4ef118ecd004b74e387beeb0e11358b9fd0bfccd6afb` |
-| `out/nuc6i5syb_coreboot_full.rom` (full 8 MiB) | `28e9e1f69b814fd06c9a1485958373965b828084fb65d2360228764a9acf9be3` |
+| `coreboot/build/coreboot.rom` (BIOS only) | `910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708` |
+| `out/nuc6i5syb_coreboot_full.rom` (full 8 MiB) | `bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659` |
 
-The same sources built on Ubuntu 24.04 (gcc 13.3) give `7abb9407e8daed0312abb97cca0715c7205877798366038ac24c3b2e3c4560a7` (BIOS) and
-`efa6be91eb4b278397cc8bf9de556a08c765a3f0f0e67d0f788606b299733445` (full) — coreboot stages, config and FSP blobs are byte-identical,
-only the EDK2 payload differs because of the host compiler.
+Earlier images: NUC-built without SMM fan = `9d816e1d5c625e4bdd0b4ef118ecd004b74e387beeb0e11358b9fd0bfccd6afb` / `28e9e1f69b814fd06c9a1485958373965b828084fb65d2360228764a9acf9be3`; Ubuntu 24.04
+(gcc 13.3) build = `7abb9407e8daed0312abb97cca0715c7205877798366038ac24c3b2e3c4560a7` /
+`efa6be91eb4b278397cc8bf9de556a08c765a3f0f0e67d0f788606b299733445` (identical
+coreboot stages/FSP; EDK2 payload differs with the host compiler).
 
 ## Board data provenance
 

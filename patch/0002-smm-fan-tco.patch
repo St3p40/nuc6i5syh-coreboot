@@ -1,0 +1,57 @@
+diff --git a/src/cpu/x86/smm/smm_module_handler.c b/src/cpu/x86/smm/smm_module_handler.c
+index 4cf0165f..c38b4eb2 100644
+--- a/src/cpu/x86/smm/smm_module_handler.c
++++ b/src/cpu/x86/smm/smm_module_handler.c
+@@ -251,6 +251,7 @@ int __weak mainboard_smi_apmc(u8 data) { return 0; }
+ void __weak mainboard_smi_sleep(u8 slp_typ) {}
+ void __weak mainboard_smi_sleep_finalize(u8 slp_typ) {}
+ void __weak mainboard_smi_finalize(void) {}
++void __weak mainboard_smi_tco_timeout(void) {}
+ 
+ void __weak smm_soc_early_init(void) {}
+ void __weak smm_soc_exit(void) {}
+diff --git a/src/include/cpu/x86/smm.h b/src/include/cpu/x86/smm.h
+index 6b0e7815..e1a1100d 100644
+--- a/src/include/cpu/x86/smm.h
++++ b/src/include/cpu/x86/smm.h
+@@ -66,6 +66,7 @@ int  mainboard_smi_apmc(u8 data);
+ void mainboard_smi_sleep(u8 slp_typ);
+ void mainboard_smi_sleep_finalize(u8 slp_typ);
+ void mainboard_smi_finalize(void);
++void mainboard_smi_tco_timeout(void);
+ int mainboard_set_smm_log_level(void);
+ 
+ void smm_soc_early_init(void);
+diff --git a/src/soc/intel/common/block/smm/smihandler.c b/src/soc/intel/common/block/smm/smihandler.c
+index 43b5bc01..eeee4b16 100644
+--- a/src/soc/intel/common/block/smm/smihandler.c
++++ b/src/soc/intel/common/block/smm/smihandler.c
+@@ -520,6 +520,7 @@ void smihandler_southbridge_tco(
+ 	if (tco_sts & TCO1_STS_TIMEOUT) { /* TIMEOUT */
+ 		/* Handle TCO timeout */
+ 		printk(BIOS_DEBUG, "TCO Timeout.\n");
++		mainboard_smi_tco_timeout();
+ 	}
+ 
+ 	if (tco_sts & (TCO2_INTRD_DET << 16)) { /* INTRUDER# assertion */
+diff --git a/src/soc/intel/skylake/finalize.c b/src/soc/intel/skylake/finalize.c
+index a6a45136..701e30c5 100644
+--- a/src/soc/intel/skylake/finalize.c
++++ b/src/soc/intel/skylake/finalize.c
+@@ -45,7 +45,6 @@ void soc_disable_heci1_using_pcr(void)
+ 
+ static void pch_finalize_script(struct device *dev)
+ {
+-	tco_lockdown();
+ 
+ 	/* Display me status before we hide it */
+ 	intel_me_status();
+@@ -106,6 +105,8 @@ static void soc_finalize(void *unused)
+ 
+ 	soc_lockdown(dev);
+ 	apm_control(APM_CNT_FINALIZE);
++	/* Lock TCO after mainboard_smi_finalize() has armed the periodic SMI. */
++	tco_lockdown();
+ 
+ 	/* Indicate finalize step with post code */
+ 	post_code(POSTCODE_OS_BOOT);

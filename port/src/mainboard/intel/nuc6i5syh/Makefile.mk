@@ -8,3 +8,5 @@ ramstage-y += ramstage.c
 ramstage-y += gpio.c
 ramstage-y += hda_verb.c
 ramstage-$(CONFIG_MAINBOARD_USE_LIBGFXINIT) += gma-mainboard.ads
+
+smm-$(CONFIG_HAVE_SMI_HANDLER) += fan_smi.c

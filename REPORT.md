@@ -18,9 +18,9 @@ Images:
 
 ```
 BIOS only : coreboot/build/coreboot.rom
-            sha256 9d816e1d5c625e4bdd0b4ef118ecd004b74e387beeb0e11358b9fd0bfccd6afb
+            sha256 910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708
 full 8 MiB: out/nuc6i5syb_coreboot_full.rom  (da1.bin + coreboot BIOS)
-            sha256 28e9e1f69b814fd06c9a1485958373965b828084fb65d2360228764a9acf9be3
+            sha256 bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659
 ```
 
 The port includes SoC-side workarounds in `patch/0001-soc-intel-skylake-nuc6i5syh.patch`
@@ -148,34 +148,35 @@ monitoring, enables the tachometers (`FAN_MAIN_CTRL |= 0x70`) and sets
 `0x0a45/0x0a46`; PWM2 manual duty is register 0x6b (0 = off, 255 = full).
 Coreboot keeps a safe 50% duty until the OS service takes over.
 
-`/usr/local/sbin/nuc-fan.py` (from `tools/nuc-fan.py`, v4) runs as
-`nuc-fan.service`: it monitors `coretemp`/`pch_skylake` hwmon and keeps PWM2
-off (duty 0) while the EMA-smoothed temperature is below 65 °C. At 65 °C the
-fan starts very gently at duty 44 (~1.5k RPM) and follows a quiet
-piecewise-linear curve: 70 °C -> 60, 74 °C -> 80, 78 °C -> 112, 82 °C -> 160,
-86 °C -> 216, 90 °C -> 255 (duty changes rate-limited to 8 steps/s; measured
-fan ~2.6k RPM at duty 80, ~3.3k at 112, ~4.25k at 160, ~5.2k at 216,
-~6.0k at 255). An instant-temperature safety override uses the hotter of
-EMA/instant above 82 °C. The fan switches off only when EMA <= 60 °C, the
-instant temperature is <= 65 °C and it has been on for at least 15 s, which
-prevents rapid on/off cycling under bursty CPU load. Only transitions and
-large duty changes are logged.
+**Fan control moved into coreboot/SMM (2026-12-28):** the userspace daemon
+(`/usr/local/sbin/nuc-fan.py`, kept in `tools/nuc-fan.py` as a fallback) is
+disabled; `nuc-fan.service` is inactive/disabled and Linux `iTCO_wdt` is
+blacklisted so the OS does not touch the TCO timer. `port/.../fan_smi.c`
+(TCO hook patch `patch/0002-smm-fan-tco.patch`) arms the PCH TCO timer
+(TMR=2, ~1.2 s) from `mainboard_smi_finalize()` (APM SMI at the end of
+coreboot) and `tco_lockdown()` now runs after that SMI. Every TCO timeout
+SMI reads the CPU temperature from MSR `IA32_THERM_STATUS` 0x19C and
+`IA32_PKG_THERM_STATUS` 0x1B1 (Tjmax from 0x1A2, 100 °C) and runs the same
+quiet EMA/curve in SMRAM: off below 65 °C; at 65 °C duty 44 (~1.5k RPM),
+70 -> 60, 74 -> 80, 78 -> 112, 82 -> 160, 86 -> 216, 90 -> 255; rate limit
+8 steps per tick, min-on 13 ticks (~15.6 s), off when EMA <= 60 °C and
+instant <= 65 °C, safety override above 82 °C. `mainboard_smi_sleep()`
+halts the TCO timer for S3+/S5.
 
-Tested (v4): idle fan 0 RPM; 4-thread load -> starts at EMA 65 °C
-(duty 44–45), holds ~1.5–2.6k RPM while CPU stays 70–73 °C (vs ~3.5–4.5k on
-the old linear v3 curve), then ramps down and switches off ~14 s after the
-load ends once EMA <= 60 °C. v1 (on/off at 65 °C, duty 128) cycled audibly;
-v3 was already smooth but noticeably louder in the 68–78 °C range. In-kernel `it87` 7.3.6 does not yet know IT8607; the service uses
-`/dev/port` directly and needs no extra module. Disable with
-`sudo systemctl disable --now nuc-fan.service` (coreboot then leaves the fan
-at 50%).
+Tested in SMM: TCO_TMR=2, TCO1_CNT locked/running, TCO_RLD reloading,
+SMI_EN has TCO_SMI_EN; after boot the SMM ramped duty 109 -> 168 at CPU
+80–82 °C under 4-thread load and ramped back down to 44 after the load, with
+fan off when cooled. Warm boot 1.82 s (`FspMemoryInit` 0.116 s,
+`FspSiliconInit` 0.190 s). Earlier curve history: v1 (on/off at 65 °C,
+duty 128) cycled audibly; v3/v4 (userspace) were smooth but had to run in
+Linux; the same quiet curve now lives in firmware.
 
 Final image (rebuilt on the NUC itself from this repo, Arch gcc 16.2,
 2026-12-28) flashed and verified:
 
 ```
-BIOS only  9d816e1d5c625e4bdd0b4ef118ecd004b74e387beeb0e11358b9fd0bfccd6afb
-full 8 MiB 28e9e1f69b814fd06c9a1485958373965b828084fb65d2360228764a9acf9be3
+BIOS only  910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708
+full 8 MiB bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659
 ```
 
 The coreboot stages/config/FSP blobs are byte-identical to the earlier
@@ -200,8 +201,10 @@ Linux boot-time experiments made while investigating total power-on time
 (GRUB timeout, services, initramfs, udev rule) were all reverted to the
 original files (`grub.cfg`, `/etc/default/grub` and initramfs hashes match
 the backups; `NetworkManager-wait-online.service` and `docker.service` are
-enabled again). The only intentional OS addition is the fan-control unit
-`nuc-fan.service` (`/usr/local/sbin/nuc-fan.py`).
+enabled again). OS additions now: `nuc-ir.service` (userspace NEC IR decoder)
+and `/etc/modprobe.d/blacklist-itco-wdt.conf` (`blacklist iTCO_wdt`,
+`install iTCO_wdt /bin/false`) so Linux does not reprogram the TCO timer used
+by the SMM fan controller; `nuc-fan.service` is disabled/retired.
 
 ## Open issues
 
