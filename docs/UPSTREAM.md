@@ -5,7 +5,8 @@ the gaps left before submitting to review.coreboot.org (Gerrit).
 
 Done:
 - self-contained `port/src/mainboard/intel/nuc6i5syh/` (Kconfig auto-globbed);
-- SoC patch 0001 only has `SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` (Kconfig + romstage);
+- SoC patch 0001: Skylake romstage calls `cse_init()` only when HFSTS1
+  reports normal working state/operation mode (no new Kconfig symbol);
 - SoC patch 0002 has the SMM fan hook (`mainboard_smi_tco_timeout()` call in
   `smihandler.c`, weak stub, `tco_lockdown()` moved after APM finalize);
 - SDXC fixed board-level only: `device ref sdxc` + `device ref uart0` and
@@ -17,10 +18,13 @@ Done:
 - HDA verbs taken from vendor codec dump; GPIO table from vendor pinctrl.
 
 Remaining gaps:
-- **ME workarounds**: `SOC_INTEL_SKYLAKE_SKIP_CSE_INIT`, `DISABLE_HECI1_AT_PRE_BOOT`
-  and the FSP-M `DidInitStat=1 / ChipsetInitMessage=0 / SendDidMsg=0` hack are
-  needed only because this unit's ME is dead. Needs a clean generic option or
-  maintainer agreement; upstream may not accept the board without it.
+- **ME workarounds**: the `cse_init()` skip is runtime-detected in patch 0001
+  (HFSTS1 working state/operation mode) and the board `romstage.c` only clears
+  FSP-M `ChipsetInitMessage`/`SendDidMsg` when the ME is non-operational;
+  `DISABLE_HECI1_AT_PRE_BOOT` is a standard board Kconfig (used by glados,
+  kunimitsu, kblrvp, ...). The healthy-ME branch has not been tested on
+  hardware (this unit's ME is dead) and needs a second working NUC6i5 or
+  maintainer review.
 - **SMM fan controller**: board-specific TCO+SMI fan driver plus generic hook
   changes in SoC code; needs review/redesign (or keep it as a separate optional
   patch). Linux needs `iTCO_wdt` blacklisted so it does not touch TCO.

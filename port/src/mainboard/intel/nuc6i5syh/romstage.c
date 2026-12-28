@@ -2,6 +2,7 @@
 
 #include <console/console.h>
 #include <fsp/api.h>
+#include <intelblocks/cse.h>
 #include <soc/romstage.h>
 #include <spd_bin.h>
 
@@ -47,15 +48,18 @@ void mainboard_memory_init_params(FSPM_UPD *mupd)
 	mem_cfg->MemorySpdPtr10 = (uintptr_t)blk.spd_array[2];
 
 	/*
-	 * The Management Engine is not running on this board (the vendor
-	 * firmware does not start it either). Do not send the ChipsetInit/DID
-	 * HECI messages to the ME; otherwise FSP-M blocks for ~20 seconds
-	 * inside FspMemoryInit waiting for the missing ME.
+	 * A dead or disabled Management Engine (no firmware, or me_cleaner/HAP)
+	 * still exposes HECI1 in PCI config space, but HFS1 reports a non-normal
+	 * working state / operation mode. Do not send the ChipsetInit/DID HECI
+	 * messages to a non-operational ME; otherwise FSP-M blocks for ~20
+	 * seconds inside FspMemoryInit waiting for it.
 	 *
 	 * Do NOT set DisableHeciRetry/DisableMessageCheck: with those flags
 	 * FSP-S later blocks for ~5 seconds inside FspSiliconInit.
 	 */
-	tcfg->ChipsetInitMessage = 0;
-	tcfg->SendDidMsg = 0;
-	tcfg->DidInitStat = 1;		/* Force ME DID init status = success */
+	if (!cse_is_hfs1_cws_normal() || !cse_is_hfs1_com_normal()) {
+		tcfg->ChipsetInitMessage = 0;
+		tcfg->SendDidMsg = 0;
+		tcfg->DidInitStat = 1;	/* Force ME DID init status = success */
+	}
 }

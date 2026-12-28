@@ -20,11 +20,12 @@ glados/kunimitsu). S3 suspend is disabled (`HAVE_ACPI_RESUME` dropped).
 Internal flashing works (no clip); see `docs/FLASH_PLAN.md` and
 `docs/UPSTREAM.md` for the remaining gaps to upstream candidacy.
 
-**Boot time (coreboot):** warm boot **~1.9 s** to payload (`FspMemoryInit`
-0.12 s, `FspSiliconInit` 0.12 s); first boot after a flash **~11.6 s**
+**Boot time (coreboot):** warm boot **~1.8 s** to payload (`FspMemoryInit`
+0.12 s, `FspSiliconInit` 0.13 s); first boot after a flash **~11.5 s**
 (one-time FSP-M memory training, MRC cache rebuilt). The Management Engine is
-absent; FSP-M normally spends ~20 s waiting on ME HECI messages, which is
-disabled in `romstage.c`.
+dead on this unit; coreboot detects that at runtime from HFSTS1 and skips the
+CSE init / FSP-M HECI messages only when the ME is not operational (no 15 s
+or 20 s timeouts).
 
 ## Repository layout
 
@@ -88,15 +89,16 @@ table below for their SHA-256).
 ## Images
 
 Current image, **built on the NUC itself** (Arch Linux, gcc 16.2, 2026-12-28)
-with the SMM fan controller and SD card reader, flashed and verified (warm
-boot 1.8–1.9 s; SD card hotplug: `mmc0` -> `mmcblk0`):
+with the SMM fan controller, SD card reader and runtime ME detection, flashed
+and verified (warm boot 1.75 s; SD card hotplug: `mmc0` -> `mmcblk0`):
 
 | File (build output, not tracked) | SHA-256 |
 |---|---|
-| `coreboot/build/coreboot.rom` (BIOS only) | `a35768b3f54c1fca3fd0bed9cf51aa7b6479b07677ef119ddb4591d1d4bbe65f` |
-| `out/nuc6i5syb_coreboot_full.rom` (full 8 MiB) | `6efce8275fe7e25198eda08b460a47e3283c70f6077042568ab2db8e5fa677f3` |
+| `coreboot/build/coreboot.rom` (BIOS only) | `630881a7a74218fb8ed08dd05283b27f2ce63a09b712cd265b5f6f2d2a5a788a` |
+| `out/nuc6i5syb_coreboot_full.rom` (full 8 MiB) | `45d58f6d26bbc8ffe8acb50a3c2bddd793a7cab4093545a8d00f457fc53c1de4` |
 
-Earlier images: upstream-cleanup build without SDXC = `3ccbf2b7527439e0bc7401c114b3e048d0149851f12d5a34dd44373edf476e3e` /
+Earlier images: SDXC build without runtime ME detection = `a35768b3f54c1fca3fd0bed9cf51aa7b6479b07677ef119ddb4591d1d4bbe65f` /
+`6efce8275fe7e25198eda08b460a47e3283c70f6077042568ab2db8e5fa677f3`; upstream-cleanup build without SDXC = `3ccbf2b7527439e0bc7401c114b3e048d0149851f12d5a34dd44373edf476e3e` /
 `eceba4d30022b63347742dd515d9dc33e4b2b376134251752ff9070e89ff0c1d`; first SMM build (with SDXC select and HAVE_ACPI_RESUME) =
 `910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708` /
 `bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659`; NUC-built

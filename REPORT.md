@@ -18,14 +18,15 @@ Images:
 
 ```
 BIOS only : coreboot/build/coreboot.rom
-            sha256 a35768b3f54c1fca3fd0bed9cf51aa7b6479b07677ef119ddb4591d1d4bbe65f
+            sha256 630881a7a74218fb8ed08dd05283b27f2ce63a09b712cd265b5f6f2d2a5a788a
 full 8 MiB: out/nuc6i5syb_coreboot_full.rom  (da1.bin + coreboot BIOS)
-            sha256 6efce8275fe7e25198eda08b460a47e3283c70f6077042568ab2db8e5fa677f3
+            sha256 45d58f6d26bbc8ffe8acb50a3c2bddd793a7cab4093545a8d00f457fc53c1de4
 ```
 
-The port includes a SoC-side workaround in `patch/0001-soc-intel-skylake-nuc6i5syh.patch`
-(`SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` to skip the dead-ME HECI reset timeout).
-The SD card reader fix is board-level only (`devicetree.cb`).
+The port includes a SoC-side patch in `patch/0001-soc-intel-skylake-nuc6i5syh.patch`:
+Skylake romstage calls `cse_init()` only when HFSTS1 reports a normal working
+state and operation mode. The SD card reader fix is board-level only
+(`devicetree.cb`).
 
 ## Verified on hardware (coreboot running)
 
@@ -233,7 +234,7 @@ device ref uart0 on end
 ```
 
 The `SOC_INTEL_SKYLAKE_FORCE_SDCARD` hack was removed from the SoC tree
-(`patch/0001` back to `SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` only);
+(`patch/0001` only has the ME runtime check now);
 `HAVE_ACPI_RESUME` stays removed. After flashing: `00:1e.0` `[8086:9d27]` and
 `00:1e.6` `[8086:9d2d]` appear, `sdhci-pci` binds and creates `mmc0`
 (ADMA 64-bit). The `failed to setup card detect gpio` warning also appears
@@ -251,11 +252,47 @@ SMM fan control stayed active (`TCO_TMR=2`, `iTCO_wdt` not loaded,
 `nuc-fan` inactive, `nuc-ir` active). First boot after flashing took 11.6 s
 (FSP-M MRC retrain), warm boot ~1.9 s.
 
-Final image (built on the NUC itself, Arch gcc 16.2, 2026-12-28):
+Image with the SDXC fix, before runtime ME detection (built on the NUC
+itself, Arch gcc 16.2, 2026-12-28):
 
 ```
 BIOS only  a35768b3f54c1fca3fd0bed9cf51aa7b6479b07677ef119ddb4591d1d4bbe65f
 full 8 MiB 6efce8275fe7e25198eda08b460a47e3283c70f6077042568ab2db8e5fa677f3
+```
+
+## Runtime ME detection (2026-12-28)
+
+The dead-ME workaround no longer needs a dedicated Kconfig symbol. A debug
+build read the Skylake CSE status in romstage, before `cse_init()`: HECI1 is
+visible (`00:16.0`-`00:16.4` = `8086:9d3a`..`9d3e`), but
+`HFSTS1 = 0x80032004`: working state 4 (M3, not normal 5), operation mode 3
+(Soft Temp Disable), `fw_init_complete` = 0, error code 2; `HFSTS3` SKU =
+consumer. This is the same shape a me_cleaner/HAP-disabled ME reports.
+
+Changes:
+- `patch/0001` now only touches `src/soc/intel/skylake/romstage/romstage.c`:
+  `cse_init(HECI1_BASE_ADDRESS)` runs only if
+  `cse_is_hfs1_cws_normal() && cse_is_hfs1_com_normal()`. The
+  `SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` Kconfig symbol was removed.
+- Board `romstage.c` only clears FSP-M `ChipsetInitMessage`/`SendDidMsg`
+  (and forces `DidInitStat=1`) under the same condition; a healthy ME keeps
+  the SoC defaults.
+- `DISABLE_HECI1_AT_PRE_BOOT` stays (standard board Kconfig; the stock BIOS
+  also has no `00:16.0` visible to Linux).
+
+Verified on this unit (dead ME, exercises the skip branch): first boot after
+flashing 11.49 s (MRC retrain), warm boot **1.75 s** total (`FspMemoryInit`
+116 ms, `FspSiliconInit` 131 ms), no 15 s HECI/CSE wait, `00:1e.0`/`00:1e.6`
+and `mmc0` still present, SMM fan active, `iTCO_wdt` not loaded, `nuc-ir`
+active. The healthy-ME branch (cse_init called, FSP-M DID/ChipsetInit sent)
+has not been run on hardware because this unit's ME is dead; it needs a
+second working NUC6i5 or maintainer review.
+
+Final image (built on the NUC itself, Arch gcc 16.2, 2026-12-28):
+
+```
+BIOS only  630881a7a74218fb8ed08dd05283b27f2ce63a09b712cd265b5f6f2d2a5a788a
+full 8 MiB 45d58f6d26bbc8ffe8acb50a3c2bddd793a7cab4093545a8d00f457fc53c1de4
 ```
 
 The full image is `tools/splice_bios.py da1.bin coreboot/build/coreboot.rom`:
@@ -265,6 +302,9 @@ descriptor, GbE and ME regions are unchanged from `da1.bin`.
 
 1. GbE untested (no cable plugged); controller present, MAC preserved.
 2. S3 suspend disabled (`HAVE_ACPI_RESUME` dropped), untested.
+3. Healthy-ME path of the runtime detection (`cse_init` + FSP-M
+   DID/ChipsetInit) not verified on hardware; needs a second unit with a
+   working ME.
 
 ## Flash layout (confirmed)
 
@@ -279,8 +319,8 @@ Boot Guard is **not provisioned** (FIT has no KEY_MANIFEST/BOOT_POLICY).
 
 ## Not yet verified
 
-- SD card UHS modes (tested with a 480 MiB high-speed card), GbE link,
-  S3 resume, long-run stability.
+- SD card UHS modes (tested with a 480 MiB high-speed card), healthy-ME path
+  (second unit), GbE link, S3 resume, long-run stability.
 
 ## Next commands
 
