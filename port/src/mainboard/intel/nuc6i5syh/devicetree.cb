@@ -18,6 +18,13 @@ chip soc/intel/skylake
 	register "gen2_dec" = "LPC_IO(0x03e0, 0x10)"
 	register "gen3_dec" = "LPC_IO(0x0080, 0x10)"
 
+	# LPSS UART0 (00:1e.0) must stay enabled in PCI mode, otherwise the
+	# SDXC controller at 00:1e.6 is not exposed as a PCI function (same
+	# requirement as glados/kunimitsu).  Other SerialIO devices stay off.
+	register "SerialIoDevMode" = "{
+		[PchSerialIoIndexUart0] = PchSerialIoPci,
+	}"
+
 	# Let libgfxinit probe the outputs (no fixed panel configuration).
 	register "gfx" = "GMA_STATIC_DISPLAYS(0)"
 
@@ -86,6 +93,12 @@ chip soc/intel/skylake
 		device ref sata on
 			register "SataPortsEnable[0]" = "1"
 		end
+
+		# SDXC card reader (00:1e.6), mmc0 on stock firmware.
+		device ref sdxc on end
+
+		# LPSS UART0: function 0 of the same PCI device 1e as SDXC.
+		device ref uart0 on end
 
 		device ref heci1 on end
 		device ref smbus on end

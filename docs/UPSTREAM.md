@@ -8,7 +8,11 @@ Done:
 - SoC patch 0001 only has `SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` (Kconfig + romstage);
 - SoC patch 0002 has the SMM fan hook (`mainboard_smi_tco_timeout()` call in
   `smihandler.c`, weak stub, `tco_lockdown()` moved after APM finalize);
-- broken SDXC code dropped (`device ref sdxc` and `FORCE_SDCARD` removed);
+- SDXC fixed board-level only: `device ref sdxc` + `device ref uart0` and
+  `SerialIoDevMode[Uart0] = PchSerialIoPci` in `devicetree.cb` (LPSS UART0
+  is function 0 of PCI device 1e; Linux only scans functions 1-7 when
+  function 0 exists); `FORCE_SDCARD` hack removed; verified `mmc0`/`mmcblk0`
+  hotplug;
 - `HAVE_ACPI_RESUME` removed (S3 untested);
 - HDA verbs taken from vendor codec dump; GPIO table from vendor pinctrl.
 
@@ -26,8 +30,9 @@ Remaining gaps:
 - **Devicetree guesses**: gpe0_dw*, deep_s5*, PmConfigSlp* and USB `OC_SKIP`
   mappings still need hardware verification.
 - **ACPI**: minimal DSDT; `ec.asl`/`superio.asl` empty; no thermal/fan ACPI.
-- **Peripheral coverage**: SD reader unsupported, S3 unsupported, GbE link and
-  mini-DP untested; CIR needs userspace daemon because in-kernel `ite-cir`
-  does not handle IT8607 reliably.
+- **Peripheral coverage**: SD reader works (tested high-speed card; UHS modes
+  untested), S3 unsupported, GbE link and mini-DP untested; CIR needs
+  userspace daemon because in-kernel `ite-cir` does not handle IT8607
+  reliably.
 - **Process**: split into Gerrit commits with Signed-off-by, run `util/lint`,
   clean comments/TODOs, add board status/test matrix.

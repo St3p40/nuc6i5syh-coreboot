@@ -3,8 +3,8 @@
 Started / finished: 2026-12-07 21:20 UTC / 2026-12-08 01:15 UTC (approx.)
 
 State: **coreboot + EDK2 runs on the NUC.** WiFi, NVMe, SATA, USB, Bluetooth,
-audio, GbE controller, EFI variables and firmware framebuffer work. The SD
-card reader (00:1e.6) is still not exposed to the OS.
+audio, GbE controller, SD card reader, EFI variables and firmware framebuffer
+work.
 
 ## What builds
 
@@ -18,14 +18,14 @@ Images:
 
 ```
 BIOS only : coreboot/build/coreboot.rom
-            sha256 3ccbf2b7527439e0bc7401c114b3e048d0149851f12d5a34dd44373edf476e3e
+            sha256 a35768b3f54c1fca3fd0bed9cf51aa7b6479b07677ef119ddb4591d1d4bbe65f
 full 8 MiB: out/nuc6i5syb_coreboot_full.rom  (da1.bin + coreboot BIOS)
-            sha256 eceba4d30022b63347742dd515d9dc33e4b2b376134251752ff9070e89ff0c1d
+            sha256 6efce8275fe7e25198eda08b460a47e3283c70f6077042568ab2db8e5fa677f3
 ```
 
-The port includes SoC-side workarounds in `patch/0001-soc-intel-skylake-nuc6i5syh.patch`
-(`SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` to skip the dead-ME HECI reset timeout, and
-`SOC_INTEL_SKYLAKE_FORCE_SDCARD` for the SDXC UPD).
+The port includes a SoC-side workaround in `patch/0001-soc-intel-skylake-nuc6i5syh.patch`
+(`SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` to skip the dead-ME HECI reset timeout).
+The SD card reader fix is board-level only (`devicetree.cb`).
 
 ## Verified on hardware (coreboot running)
 
@@ -37,6 +37,12 @@ The port includes SoC-side workarounds in `patch/0001-soc-intel-skylake-nuc6i5sy
 - HD Audio ALC283: analog (headphone 0x21, mic 0x19) + HDMI/DP PCMs.
 - Firmware framebuffer: `simple-framebuffer` registered, i915 takes over.
 - EFI variables: 43 (SMMSTORE works), boot entries auto-created by EDK2.
+- **SD card reader works**: `00:1e.6` (`8086:9d2d`) binds to `sdhci-pci`,
+  `mmc0` is created; hotplugging a 480 MiB SD card gave `mmc0: new high speed
+  SD card at address 0001`, `mmcblk0: mmc0:0001 asdfg 480 MiB` with partition
+  `mmcblk0: p1`, and clean removal. The `failed to setup card detect gpio`
+  warning is also present in the stock BIOS dmesg (the controller uses its
+  native card detect).
 - Temperatures idle: CPU 38 °C, PCH 34 °C, NVMe 25 °C.
 
 ## Fixed during bring-up
@@ -120,7 +126,8 @@ live decoder: `sudo python3 ~/nuc-ir-test.py`, press remote buttons, it
 prints `NECX addr=0x00 ~addr=0xef cmd=0x.. (Blue) scancode=0x00ef06 ->
 KEY_DOWN`; output is also duplicated to `/tmp/nuc-ir-test.log`, and
 non-NEC remotes are shown as raw `unknown IR burst (us): P... S...` timings.
-The SD reader (00:1e.6) is still missing as well.
+The SD reader (00:1e.6) was still missing at this point; fixed later (see
+"SD card reader fixed" below).
 
 
 ## Post-flash iteration (2026-12-17)
@@ -133,10 +140,10 @@ The SD reader (00:1e.6) is still missing as well.
   windows were programmed, but the HWM I/O block still read 0xFF. The real
   cause was the missing PCH LPC generic I/O decode range (see Final state).
 - IR: driver binds (`rc0`, `ITE8713 CIR transceiver`), but real remote
-  reception is not verified yet (see Consumer IR above); SDXC still absent.
+  reception is not verified yet (see Consumer IR above); SDXC was fixed later.
 
 
-## Final state (2026-12-17)
+## State before the SDXC fix (2026-12-28)
 
 **Fan control fixed (2026-12-17 later):** the IT8607E HWM was reachable all
 along — the missing piece was the PCH LPC generic I/O decode range
@@ -171,9 +178,9 @@ fan off when cooled. Warm boot 1.82 s (`FspMemoryInit` 0.116 s,
 duty 128) cycled audibly; v3/v4 (userspace) were smooth but had to run in
 Linux; the same quiet curve now lives in firmware.
 
-Final image (rebuilt on the NUC itself from this repo, Arch gcc 16.2,
-2026-12-28; SDXC/FORCE_SDCARD and HAVE_ACPI_RESUME removed for upstream
-cleanliness) flashed and verified:
+Image before the SDXC fix (rebuilt on the NUC itself from this repo, Arch
+gcc 16.2, 2026-12-28; SDXC/FORCE_SDCARD and HAVE_ACPI_RESUME removed for
+upstream cleanliness) flashed and verified:
 
 ```
 BIOS only  3ccbf2b7527439e0bc7401c114b3e048d0149851f12d5a34dd44373edf476e3e
@@ -196,7 +203,8 @@ Final boot timing (2 × 16 GB DDR4-2133, ME absent):
 Verified after the final flash: coreboot `nuc6i5syb-uefi`, WiFi 8260 on
 RP5 (wlan0 up, 192.168.2.110), NVMe on RP9, SATA, USB/BT, ALC283 + HDMI
 audio, EFI vars 43, Consumer IR `rc0` (ite-cir), no ACPI `XBCL` error,
-temperatures 26-41 C. The SDXC controller (00:1e.6) is still not exposed.
+temperatures 26-41 C. The SDXC controller (00:1e.6) was still not exposed
+at this point.
 
 Linux boot-time experiments made while investigating total power-on time
 (GRUB timeout, services, initramfs, udev rule) were all reverted to the
@@ -207,14 +215,56 @@ and `/etc/modprobe.d/blacklist-itco-wdt.conf` (`blacklist iTCO_wdt`,
 `install iTCO_wdt /bin/false`) so Linux does not reprogram the TCO timer used
 by the SMM fan controller; `nuc-fan.service` is disabled/retired.
 
+## SD card reader fixed (2026-12-28)
+
+Root cause of the missing SDXC (`00:1e.6`): Linux only scans PCI functions
+1-7 of a device when function 0 exists. The stock BIOS had `00:1e.0` (LPSS
+UART0) enabled, coreboot left it disabled, so `00:1e.6` was never enumerated
+by the OS (coreboot/FSP did enable the controller itself; EDK2 was not
+involved). Fixed board-level in `port/.../devicetree.cb`:
+
+```
+register "SerialIoDevMode" = "{
+	[PchSerialIoIndexUart0] = PchSerialIoPci,
+}"
+...
+device ref sdxc on end
+device ref uart0 on end
+```
+
+The `SOC_INTEL_SKYLAKE_FORCE_SDCARD` hack was removed from the SoC tree
+(`patch/0001` back to `SOC_INTEL_SKYLAKE_SKIP_CSE_INIT` only);
+`HAVE_ACPI_RESUME` stays removed. After flashing: `00:1e.0` `[8086:9d27]` and
+`00:1e.6` `[8086:9d2d]` appear, `sdhci-pci` binds and creates `mmc0`
+(ADMA 64-bit). The `failed to setup card detect gpio` warning also appears
+with the stock BIOS dmesg, so it is harmless; `GPP_G5` (`SD_CDB`, NF1)
+remains as in the vendor GPIO table. Hotplug test with a 480 MiB SD card:
+
+```
+mmc0: new high speed SD card at address 0001
+mmcblk0: mmc0:0001 asdfg 480 MiB
+ mmcblk0: p1
+mmc0: card 0001 removed
+```
+
+SMM fan control stayed active (`TCO_TMR=2`, `iTCO_wdt` not loaded,
+`nuc-fan` inactive, `nuc-ir` active). First boot after flashing took 11.6 s
+(FSP-M MRC retrain), warm boot ~1.9 s.
+
+Final image (built on the NUC itself, Arch gcc 16.2, 2026-12-28):
+
+```
+BIOS only  a35768b3f54c1fca3fd0bed9cf51aa7b6479b07677ef119ddb4591d1d4bbe65f
+full 8 MiB 6efce8275fe7e25198eda08b460a47e3283c70f6077042568ab2db8e5fa677f3
+```
+
+The full image is `tools/splice_bios.py da1.bin coreboot/build/coreboot.rom`:
+descriptor, GbE and ME regions are unchanged from `da1.bin`.
+
 ## Open issues
 
-1. **SDXC (00:1e.6) not supported.** Diagnostic builds showed coreboot sees
-   it (`8086:9d2d`, id `0x9d2d8086`) through FSP-S, all FspNotify phases and
-   finalize; it disappears only after the EDK2 payload runs. For upstream
-   cleanliness `sdxc` was removed from devicetree and the
-   `SOC_INTEL_SKYLAKE_FORCE_SDCARD` SoC hack was dropped (2026-12-28).
-2. GbE untested (no cable plugged); controller present, MAC preserved.
+1. GbE untested (no cable plugged); controller present, MAC preserved.
+2. S3 suspend disabled (`HAVE_ACPI_RESUME` dropped), untested.
 
 ## Flash layout (confirmed)
 
@@ -229,10 +279,11 @@ Boot Guard is **not provisioned** (FIT has no KEY_MANIFEST/BOOT_POLICY).
 
 ## Not yet verified
 
-- SD card reader (see above), GbE link, S3 resume, long-run stability.
+- SD card UHS modes (tested with a 480 MiB high-speed card), GbE link,
+  S3 resume, long-run stability.
 
 ## Next commands
 
 1. `tools/flash_internal.sh coreboot/build/coreboot.rom` (on the NUC) for
    the next iteration.
-2. Optional: plug an SD card and confirm whether 1e.6 appears after a fix.
+2. Optional: test the SD reader with a larger/UHS card and check throughput.
