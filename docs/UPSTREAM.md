@@ -15,7 +15,9 @@ Done:
   function 0 exists); `FORCE_SDCARD` hack removed; verified `mmc0`/`mmcblk0`
   hotplug;
 - `HAVE_ACPI_RESUME` removed (S3 untested);
-- HDA verbs taken from vendor codec dump; GPIO table from vendor pinctrl.
+- HDA verbs taken from vendor codec dump; GPIO table from vendor pinctrl;
+  SPD/MRC DQ/DQS/RCOMP values match the vendor BIOS 0073 default setup data
+  (not RVP placeholders), SPD read from SMBus 0x50/0x52, one DIMM per channel;
 
 Remaining gaps:
 - **ME workarounds**: the `cse_init()` skip is runtime-detected in patch 0001
@@ -28,9 +30,6 @@ Remaining gaps:
 - **SMM fan controller**: board-specific TCO+SMI fan driver plus generic hook
   changes in SoC code; needs review/redesign (or keep it as a separate optional
   patch). Linux needs `iTCO_wdt` blacklisted so it does not touch TCO.
-- **Memory configuration**: `spd/spd_util.c` still uses KBL-U RVP DQ/DQS/RCOMP
-  reference values and SPD read from SMBus; real board values should be
-  extracted/verified.
 - **Devicetree guesses**: gpe0_dw*, deep_s5*, PmConfigSlp* and USB `OC_SKIP`
   mappings still need hardware verification.
 - **ACPI**: minimal DSDT; `ec.asl`/`superio.asl` empty; no thermal/fan ACPI.
@@ -38,5 +37,6 @@ Remaining gaps:
   untested), S3 unsupported, GbE link and mini-DP untested; CIR needs
   userspace daemon because in-kernel `ite-cir` does not handle IT8607
   reliably.
-- **Process**: split into Gerrit commits with Signed-off-by, run `util/lint`,
-  clean comments/TODOs, add board status/test matrix.
+- **Process**: split into Gerrit commits with Signed-off-by, add board
+  status/test matrix; `util/lint lint-stable` and `checkpatch.pl` pass on the
+  current tree/patches.

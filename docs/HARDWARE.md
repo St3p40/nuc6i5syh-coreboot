@@ -26,7 +26,7 @@ FSP-M.
 | 00:02.0 | Iris Graphics 540 [8086:1926] | subsystem 8086:2063 |
 | 00:14.0 | Sunrise Point-LP xHCI | 4× USB3 + internal BT 8087:0a2b |
 | 00:17.0 | SATA AHCI | controller present (tall kit has the 2.5" bay) |
-| **00:1c.0** | **RP1 → 01:00.0 Intel 8260 WLAN** | x1, 2.5 GT/s |
+| **00:1c.0** | **RP5 → 01:00.0 Intel 8260 WLAN** | x1, 2.5 GT/s |
 | **00:1d.0** | **RP9 → 02:00.0 Micron 2400 NVMe** | **x4, 8.0 GT/s**, ASPM L1, LTR |
 | 00:1e.0 | Serial IO UART0 | not externally accessible |
 | 00:1e.6 | SDXC host controller | `mmc0` present, card reader works |
@@ -36,9 +36,11 @@ FSP-M.
 
 Consequences for the port:
 
-- `devicetree.cb` enables only `pcie_rp1` (WLAN) and `pcie_rp9` (NVMe, x4)
-  plus `sdxc`.
-- USB list stays "all ports, OC_SKIP" (4 external + BT is a subset).
+- `devicetree.cb` enables `pcie_rp5` (WLAN), `pcie_rp9` (NVMe, x4), `sdxc`
+  and `uart0` (LPSS UART0 in PCI mode is function 0 of the same PCI device
+  1e; without it Linux does not enumerate SDXC at `00:1e.6`).
+- USB list enables the PCH ports with `OC_SKIP`; the exact over-current/port
+  mapping is still unverified (4 external USB3 + internal BT are connected).
 
 ## GPIO
 
@@ -76,20 +78,26 @@ Full DSDT + 7 SSDTs are in `hwdata/root/acpi/` (disassemble with
 `iasl -d DSDT` after `cp DSDT DSDT.aml`). Notable: RP05/RP09/RP10… root port
 devices, FAN0–FAN4 thermal devices (DPTF), H_EC with `CFAN`.
 
-## Still missing
+## Still not verified on hardware
 
-- The stock flash dump (descriptor/region map) and Boot Guard status.
-- VBT (inside the BIOS region) — only needed if FSP GOP is ever enabled.
+- GbE link (controller and MAC present; no cable tested).
+- mini-DisplayPort output (HDMI verified; libgfxinit probes both).
+- S3 resume (`HAVE_ACPI_RESUME` disabled).
+- SD UHS modes (a high-speed card works: `mmc0`/`mmcblk0`).
+- Working-ME branch of the runtime ME detection (needs another NUC6i5 with
+  a live ME).
+- Exact USB over-current (`OC_SKIP`) mapping and GPE wake routing.
 
+The stock flash dump, layout, Boot Guard state and ACPI tables are in
+`hwdata/` and `REPORT.md`; the VBT is not needed for libgfxinit.
 
 ## Consumer IR
 
-- ITE **IT8607** Super I/O/EC, config port **0x2e** (chip ID 0x8607 rev 0x07).
-- CIR is logical device **0x0a**: IO **0x3e0**, IRQ **10** (vendor BIOS used
-  the same values).
-- coreboot `mainboard_init()` enables the logical device; ACPI exposes a
-  `CIR` node with `_HID ITE8713`.
-- Linux binds `ite-cir`: `rc0`, keymap `rc-rc6-mce`, `/dev/lirc0`,
-  input `event9`.
-- Remote reception is not verified yet: only driver bind + one burst of
-  `receive overflow` on IRQ 10; no scancodes/raw pulses seen during tests.
+- ITE **IT8607** Super I/O/EC, config port **0x2e**; CIR logical device
+  **0x0a** at IO **0x3e0**, IRQ **10** (same values as vendor BIOS).
+- coreboot `mainboard_init()` enables the logical device; ACPI exposes `CIR`
+  (`_HID ITE8713`).
+- Linux `ite-cir` binds (`rc0`, `/dev/lirc0`) but does not deliver CIR
+  interrupts reliably on this board. IR is decoded in userspace by
+  `/usr/local/sbin/nuc-ir.py` + `nuc-ir.service` (extended NEC, 24-key RGB
+  remote, address `0x00EF`, uinput `nuc6i5syh-ir`); see `REPORT.md`.

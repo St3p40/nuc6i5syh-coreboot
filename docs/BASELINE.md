@@ -31,12 +31,12 @@ kblrvp          kunimitsu       nuc_golden_lake  strago  tglrvp
 |---|---|---|
 | `Kconfig`, `Kconfig.name`, `Makefile.mk` | `intel/kblrvp` | EC/ChromeOS/VBOOT removed, 8 MiB ROM, DDR4 SPD size |
 | `romstage.c` | `intel/kblrvp/romstage.c` (rvp7 branch) | `get_spd_smbus()` with 0x50/0x52, no board-id multiplexing |
-| `spd/spd_util.c`, `spd/spd.h` | `intel/kblrvp/spd/` | board-id include dropped |
-| `devicetree.cb` | `intel/kblrvp` baseboard + `google/glados` | EC/DPTF/camera/UART removed, USB ports enabled, root ports guessed |
-| `dsdt.asl` | `intel/kblrvp/dsdt.asl` | DPTF/IPU/camera includes removed |
-| `hda_verb.c` | new | ALC283 desktop pin layout, **guessed** (TODO) |
+| `spd/spd_util.c`, `spd/spd.h` | `intel/kblrvp/spd/` | board-id include dropped; DQ/DQS/RCOMP values verified byte-identical to vendor BIOS defaults |
+| `devicetree.cb` | `intel/kblrvp` baseboard + `google/glados` | EC/DPTF/camera removed; RP5 (WLAN) / RP9 (NVMe) from vendor lspci; SDXC + LPSS UART0 (PCI mode) enabled; USB port/OC mapping still TODO |
+| `dsdt.asl` | `intel/kblrvp/dsdt.asl` | DPTF/IPU/camera includes removed; CIR node added |
+| `hda_verb.c` | new | ALC283 pin config from stock BIOS `/proc/asound/card0/codec#0` (SSID 0x80862063) |
 | `gma-mainboard.ads` | `google/glados` + T560 port | HDMI/DP probing, no LFP |
-| `mainboard.c` | minimal | deliberately no GPIO/EC hooks |
+| `mainboard.c` | minimal | IT8607 SIO CIR + HWM windows, same values as stock BIOS |
 
 ## FSP: which one and why
 
@@ -49,10 +49,19 @@ So the required binary is `3rdparty/fsp/KabylakeFspBinPkg/Fsp.fd`
 (FSP 2.0), **not** `SkylakeFspBinPkg/FspBin/SkylakeFsp.fd` (FSP 1.1, unused
 by current coreboot). See `blobs/README.md` for the checksum.
 
-## What is still unknown (not guessable from source)
+## Resolved from the owner's dumps (originally unknown)
 
-- Flash descriptor region map (BIOS/EC offsets and sizes) — owner's dump.
-- GPIO pad configuration (power button, SATA, M.2, USB, LEDs, fan) — `inteltool -g`.
-- Which PCIe root ports the M.2 NVMe and the 8260 WLAN are wired to — `lspci -nnvv` / ACPI.
-- HDA pin configuration for the ALC283 — `/proc/asound/card*/codec#0`.
-- Boot Guard state — see `docs/RISKS.md`.
+- Flash descriptor region map and Boot Guard state — owner's flash dumps
+  (`dump.bin` / `NUC6i5SYB-SY0073.bin`), see `docs/LAYOUT.md`; Boot Guard is
+  not provisioned.
+- GPIO pad configuration — `/sys/kernel/debug/pinctrl/INT344B:00/pins`
+  (`hwdata/root/pinctrl-pins.txt`), generated `gpio.c`.
+- PCIe root ports — vendor `lspci -nnvv`: 8260 WLAN is Port #5 (`00:1c.0`),
+  NVMe is Port #9 (`00:1d.0`).
+- HDA pin configuration — `/proc/asound/card0/codec#0` (`hda_verb.c`).
+- Memory DQ/DQS/RCOMP values — vendor BIOS 0073 default setup data (see
+  `spd/spd_util.c`).
+
+Still unverified: GPE wake routing and USB over-current mapping (vendor
+ACPI tables are generic Intel reference), mini-DP, GbE link, S3, SD UHS
+modes, and the healthy-ME path (needs a second NUC6i5).

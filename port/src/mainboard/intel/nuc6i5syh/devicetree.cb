@@ -34,9 +34,10 @@ chip soc/intel/skylake
 	register "deep_s5_enable_dc" = "false"
 	register "deep_sx_config" = "DSX_EN_LAN_WAKE_PIN"
 
-	# GPE routing: still the KBL-U RVP reference (the ACPI tables from the
-	# stock BIOS were not readable without root).
-	# TODO: verify against acpidump / DSDT.
+	# GPE routing: still the KBL-U RVP reference. The vendor ACPI GpioInt
+	# entries are generic placeholders, so the vendor PMC GPIO_GPE_CFG
+	# value could not be recovered from the dumps.
+	# TODO: verify wake sources on hardware.
 	register "gpe0_dw0" = "GPP_B"
 	register "gpe0_dw1" = "GPP_D"
 	register "gpe0_dw2" = "GPP_E"
@@ -63,7 +64,7 @@ chip soc/intel/skylake
 			# 4x USB3 type-A + internal Bluetooth (8087:0a2b).
 			# OC mapping is not documented; OC_SKIP avoids false
 			# over-current events.
-			# TODO: verify with inteltool -a / vendor ACPI.
+			# TODO: verify against vendor PCH config or schematic.
 			register "usb2_ports" = "{
 				[0]  = USB2_PORT_MID(OC_SKIP),
 				[1]  = USB2_PORT_MID(OC_SKIP),

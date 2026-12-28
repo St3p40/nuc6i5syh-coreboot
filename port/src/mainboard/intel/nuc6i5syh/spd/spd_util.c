@@ -8,14 +8,12 @@
 /*
  * DQ/DQS byte maps and RCOMP values are board-layout specific.
  *
- * The values below are the Intel Kaby Lake-U RVP reference values
- * (src/mainboard/intel/kblrvp/spd/spd_util.c). The NUC6i5SYH uses a
- * different PCB, so these are placeholders until the owner provides the
- * vendor BIOS memory configuration (or we extract them from the vendor
- * "SaSetup"/MRC data).
+ * These are not KBL-U RVP placeholders: they match the vendor BIOS 0073
+ * default setup data stored in the flash image (NUC6i5SYB-SY0073.bin):
+ * DQ/DQS maps and RCOMP resistor at 0x7978dc..0x79790a, RCOMP target at
+ * 0x31303c (also duplicated at 0x797a78 / 0x797ab4).
  *
- * TODO: verify on hardware. Wrong DQ/DQS maps cause memory training to fail
- * or, worse, train with marginal timings.
+ * The board has one DIMM per channel; romstage.c sets DqPinsInterleaved=1.
  */
 
 void mainboard_fill_dq_map_data(void *dq_map_ch0, void *dq_map_ch1)
