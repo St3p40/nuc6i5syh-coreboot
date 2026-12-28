@@ -1,0 +1,8 @@
+Vendor name: Intel
+Board name: NUC6i5SYH
+Category: desktop
+Board URL: https://www.intel.com/content/www/us/en/products/sku/89189/intel-nuc-kit-nuc6i5syh/
+ROM package: Winbond W25Q64FV (SOIC-8, 8 MiB)
+ROM protocol: SPI
+ROM socketed: n
+Flashrom command: flashrom -p ch341a_spi

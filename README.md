@@ -1,0 +1,107 @@
+# coreboot for the Intel NUC6i5SYB / NUC6i5SYH
+
+Coreboot port for the Intel NUC6i5SYB board (H81131-504, sold as the
+NUC6i5SYH / NUC6i5SYK kits): Skylake-U i5-6260U, 8 MiB W25Q64FV SPI flash.
+Payload: **EDK2 (MrChromebox UEFIPAYLOAD) + SMMSTORE**.
+
+**Status: runs on the NUC.** WiFi, NVMe boot, SATA, USB, Bluetooth, audio,
+EFI variables and the firmware framebuffer are verified. The IT8607 HWM fan
+control is enabled: the fan stays off below 65 °C, then starts gently and
+follows a smoothed curve up to full speed at 90 °C
+(`tools/nuc-fan.py` + `tools/nuc-fan.service`). Consumer IR works through a
+userspace NEC/NECX decoder (`tools/nuc-ir.py` + `tools/nuc-ir.service`,
+tested with the 24-key RGB LED strip remote; the in-kernel `ite-cir` driver
+is unreliable on this board). A live decoder is in `tools/nuc-ir-test.py`.
+The SD card reader is still not exposed. Internal flashing works (no clip);
+see `docs/FLASH_PLAN.md`.
+
+**Boot time (coreboot):** warm boot **~1.9 s** to payload (`FspMemoryInit`
+0.12 s, `FspSiliconInit` 0.12 s); first boot after a flash **~11.6 s**
+(one-time FSP-M memory training, MRC cache rebuilt). The Management Engine is
+absent; FSP-M normally spends ~20 s waiting on ME HECI messages, which is
+disabled in `romstage.c`.
+
+## Repository layout
+
+```
+port/                the board port (tracked)
+  src/mainboard/intel/nuc6i5syh/
+patch/               SoC-side workaround for this board (applied in coreboot/)
+configs/             defconfigs (EDK2 default, SeaBIOS, LinuxBoot)
+tools/               flash_layout.txt, flash_internal.sh, splice_bios.py,
+                     layout.sh, make_full_image.py, gen_gpio_from_pinctrl.py,
+                     nuc-fan.py, nuc-fan.service, nuc-ir.py, nuc-ir.service,
+                     nuc-ir-test.py
+docs/                BASELINE, HARDWARE, LAYOUT, FLASH_PLAN, RISKS, DATA_NEEDED
+hwdata/              dumps from the stock BIOS (lspci, ACPI, SPD, pinctrl)
+blobs/               blob inventory and checksums (no binaries)
+scripts/             build.sh, install-port.sh
+TASKS.md             task list
+REPORT.md            final report
+```
+
+Not part of the repository (build artifacts, git-ignored; recreate locally):
+`coreboot/` (coreboot checkout + build tree), `out/` and `*.rom` images,
+`tools/bin/`, `tools/nasm-root/`, `*.log`.
+
+## Quick start
+
+The build was made with coreboot `8b0e34f9` (26.09 release), EDK2 payload
+from coreboot's external payload build (FSP: Kaby Lake package, microcode
+from `3rdparty/intel-microcode`).
+
+```bash
+# once: coreboot 26.09 tag (8b0e34f9) + board SoC patch.
+# Check out the tag (not just the commit) so the version string is "26.09".
+# The coreboot stages/config are reproducible; the EDK2 payload is compiled
+# with the host gcc, so its exact bytes (and the final SHA-256) depend on
+# the build host/compiler (see the Images section).
+git clone --depth 1 --branch 26.09 https://review.coreboot.org/coreboot.git coreboot
+git -C coreboot apply ../patch/0001-soc-intel-skylake-nuc6i5syh.patch
+git -C coreboot submodule update --init --depth 1 --checkout 3rdparty/fsp \
+    3rdparty/intel-microcode 3rdparty/blobs 3rdparty/libgfxinit \
+    3rdparty/libhwbase 3rdparty/vboot 3rdparty/ffs
+make -C coreboot crossgcc-i386 CPUS=$(nproc)
+
+# EDK2 BaseTools need nasm; install locally under tools/nasm-root/usr/bin
+mkdir -p tools/nasm-root
+(cd /tmp && apt-get download nasm && dpkg-deb -x nasm_*.deb "$OLDPWD/tools/nasm-root")
+
+# every build (EDK2 by default; "seabios" as fallback)
+scripts/install-port.sh
+scripts/build.sh
+
+# on the NUC: write the BIOS region from Linux (no programmer)
+tools/flash_internal.sh coreboot/build/coreboot.rom
+```
+
+The clean repository does not contain `coreboot/`, build outputs or ROM
+images; the built images used on the NUC are kept outside git (see the
+table below for their SHA-256).
+
+## Images
+
+Current image, **built on the NUC itself** (Arch Linux, gcc 16.2, 2026-12-28,
+flashed and verified; warm boot 1.85 s):
+
+| File (build output, not tracked) | SHA-256 |
+|---|---|
+| `coreboot/build/coreboot.rom` (BIOS only) | `9d816e1d5c625e4bdd0b4ef118ecd004b74e387beeb0e11358b9fd0bfccd6afb` |
+| `out/nuc6i5syb_coreboot_full.rom` (full 8 MiB) | `28e9e1f69b814fd06c9a1485958373965b828084fb65d2360228764a9acf9be3` |
+
+The same sources built on Ubuntu 24.04 (gcc 13.3) give `7abb9407e8daed0312abb97cca0715c7205877798366038ac24c3b2e3c4560a7` (BIOS) and
+`efa6be91eb4b278397cc8bf9de556a08c765a3f0f0e67d0f788606b299733445` (full) — coreboot stages, config and FSP blobs are byte-identical,
+only the EDK2 payload differs because of the host compiler.
+
+## Board data provenance
+
+| Piece | Source |
+|---|---|
+| GPIO (148 pads) | `/sys/kernel/debug/pinctrl/INT344B:00/pins` on stock BIOS |
+| PCIe root ports | vendor `lspci`: WLAN is Port #5 (00:1c.0), NVMe Port #9 (00:1d.0) |
+| HDA pins | `/proc/asound/card0/codec#0` (ALC283, SSID 0x80862063) |
+| ACPI | DSDT + 7 SSDTs in `hwdata/root/acpi/` |
+| Memory | `dmidecode` + `decode-dimms` (2 × 16 GB SK Hynix DDR4-2133) |
+| ME / Boot Guard | full dumps in the owner's NUC folder; ME RSA valid, no BG manifests |
+
+Everything still unverified is marked `TODO: verify on hardware`.

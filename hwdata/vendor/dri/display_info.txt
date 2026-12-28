@@ -1,0 +1,1 @@
+cat: /sys/kernel/debug/dri/0/i915_display_info: No such file or directory

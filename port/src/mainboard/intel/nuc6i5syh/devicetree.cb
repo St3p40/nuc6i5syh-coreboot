@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Intel NUC6i5SYB board (H81131-504), sold as NUC6i5SYH / NUC6i5SYK kits:
+# Skylake-U i5-6260U, 2x DDR4 SO-DIMM, M.2 NVMe, SDXC reader, Intel 8260
+# WLAN, I219-V GbE, HDMI + mini-DP, Realtek ALC283, 8 MiB SPI (W25Q64FV).
+#
+# Verified against the stock BIOS SYSKLi35.86A.0073.2020.0909.1625:
+#   lspci -nnvv, /proc/asound/card0/codec#0, sysfs PCIe link data.
+# Everything that could not be verified is marked TODO.
+
+chip soc/intel/skylake
+
+	# LPC generic I/O windows (stock BIOS values):
+	#   0x0a00..0x0a7f  IT8607 HWM/EC windows
+	#   0x03e0..0x03ef  IT8607 CIR logical device
+	#   0x0080..0x008f  POST port
+	register "gen1_dec" = "LPC_IO(0x0a00, 0x80)"
+	register "gen2_dec" = "LPC_IO(0x03e0, 0x10)"
+	register "gen3_dec" = "LPC_IO(0x0080, 0x10)"
+
+	# Let libgfxinit probe the outputs (no fixed panel configuration).
+	register "gfx" = "GMA_STATIC_DISPLAYS(0)"
+
+	# Deep Sx: vendor defaults, LAN wake enabled.
+	# TODO: verify on hardware.
+	register "deep_s5_enable_ac" = "false"
+	register "deep_s5_enable_dc" = "false"
+	register "deep_sx_config" = "DSX_EN_LAN_WAKE_PIN"
+
+	# GPE routing: still the KBL-U RVP reference (the ACPI tables from the
+	# stock BIOS were not readable without root).
+	# TODO: verify against acpidump / DSDT.
+	register "gpe0_dw0" = "GPP_B"
+	register "gpe0_dw1" = "GPP_D"
+	register "gpe0_dw2" = "GPP_E"
+
+	# FSP Configuration
+	register "IoBufferOwnership" = "0"
+	register "SaGv" = "SaGv_FixedHigh"
+	register "SkipExtGfxScan" = "1"
+	register "PchHdaVcType" = "Vc1"
+
+	# Sleep-state assertion widths: KBL-U RVP reference values.
+	# TODO: verify on hardware.
+	register "PmConfigSlpS3MinAssert" = "2"	# 50 ms
+	register "PmConfigSlpS4MinAssert" = "4"	# 4 s
+	register "PmConfigSlpSusMinAssert" = "3"	# 4 s
+	register "PmConfigSlpAMinAssert" = "3"	# 2 s
+
+	device domain 0 on
+		device ref igpu on end
+		device ref sa_thermal on end
+		device ref thermal on end
+
+		device ref south_xhci on
+			# 4x USB3 type-A + internal Bluetooth (8087:0a2b).
+			# OC mapping is not documented; OC_SKIP avoids false
+			# over-current events.
+			# TODO: verify with inteltool -a / vendor ACPI.
+			register "usb2_ports" = "{
+				[0]  = USB2_PORT_MID(OC_SKIP),
+				[1]  = USB2_PORT_MID(OC_SKIP),
+				[2]  = USB2_PORT_MID(OC_SKIP),
+				[3]  = USB2_PORT_MID(OC_SKIP),
+				[4]  = USB2_PORT_MID(OC_SKIP),
+				[5]  = USB2_PORT_MID(OC_SKIP),
+				[6]  = USB2_PORT_MID(OC_SKIP),
+				[7]  = USB2_PORT_MID(OC_SKIP),
+				[8]  = USB2_PORT_MID(OC_SKIP),
+				[9]  = USB2_PORT_MID(OC_SKIP),
+				[10] = USB2_PORT_MID(OC_SKIP),
+				[11] = USB2_PORT_MID(OC_SKIP),
+			}"
+			register "usb3_ports" = "{
+				[0] = USB3_PORT_DEFAULT(OC_SKIP),
+				[1] = USB3_PORT_DEFAULT(OC_SKIP),
+				[2] = USB3_PORT_DEFAULT(OC_SKIP),
+				[3] = USB3_PORT_DEFAULT(OC_SKIP),
+				[4] = USB3_PORT_DEFAULT(OC_SKIP),
+				[5] = USB3_PORT_DEFAULT(OC_SKIP),
+			}"
+		end
+
+		# 2.5" SATA bay of the tall (SYH) kit; the controller exists on
+		# the board regardless.
+		device ref sata on
+			register "SataPortsEnable[0]" = "1"
+		end
+
+		# SDXC card reader (00:1e.6), mmc0 on stock firmware.
+		device ref sdxc on end
+
+		device ref heci1 on end
+		device ref smbus on end
+		device ref fast_spi on end
+
+		# Realtek ALC283 (subsystem 0x80862063) + Intel display audio.
+		device ref hda on end
+
+		# I219-V. MAC lives in the GbE region and is left untouched.
+		device ref gbe on end
+
+		# Root ports are numbered by the hardware "port number" in LNKCAP,
+		# not by PCI function:
+		#   00:1c.0 = Root Port #5 -> 01:00.0 Intel 8260 WLAN, x1 2.5 GT/s
+		#   00:1d.0 = Root Port #9 -> NVMe Micron 2400, x4 8.0 GT/s
+		# coreboot maps the devicetree node by that port number
+		# (pcie_rp_update_devicetree), so RP5/RP9 are the correct aliases.
+		device ref pcie_rp5 on end
+		device ref pcie_rp9 on end
+
+		device ref lpc_espi on
+			# No EC host interface is programmed: the NUC EC is
+			# self-contained and kept on vendor firmware.
+			# TODO: verify fan/power-button/LED behaviour.
+		end
+	end
+end

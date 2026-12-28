@@ -1,0 +1,4 @@
+## SPDX-License-Identifier: GPL-2.0-only
+
+config BOARD_INTEL_NUC6I5SYH
+	bool "NUC6i5SYH (Swift Canyon)"

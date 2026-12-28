@@ -1,0 +1,30 @@
+# coreboot tree (cloned during the agent run)
+coreboot/
+
+# build outputs
+build/
+build-*/
+*.rom
+*.bin
+*.fd
+*.o
+*.aml
+
+# extracted regions / scratch
+layout-out/
+nuc-data/
+
+# editor / OS noise
+*.swp
+.DS_Store
+
+# agent run logs
+*.log
+clone.exit
+crossgcc.exit
+
+# agent run markers
+*.exit
+tools/bin/
+
+tools/nasm-root/

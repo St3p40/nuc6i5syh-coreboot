@@ -1,0 +1,12 @@
+[Unit]
+Description=NUC6i5SYH fan control (off below 65 C)
+After=local-fs.target systemd-udevd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /usr/local/sbin/nuc-fan.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

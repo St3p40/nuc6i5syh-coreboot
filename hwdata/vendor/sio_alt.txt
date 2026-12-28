@@ -1,0 +1,21 @@
+port 0x2e seq ['0x87', '0x1', '0x55', '0xaa'] -> id 0xffff rev 0xff
+port 0x2e seq ['0x87', '0x1', '0x55', '0x55'] -> id 0xffff rev 0xff
+port 0x4e seq ['0x87', '0x1', '0x55', '0xaa'] -> id 0x0086 rev 0x07
+  LDN 00 nonzero: 60=03 61=f0 70=06 71=02 74=02 75=04
+  LDN 01 nonzero: 60=03 61=f8 70=04 71=02 74=04 75=04
+  LDN 02 nonzero: 60=02 61=f8 70=03 71=02 74=04 75=04
+  LDN 03 nonzero: 60=03 61=78 62=07 63=78 65=80 70=07 71=02 74=04 75=04
+  LDN 04 nonzero: 30=01 60=0a 61=40 62=0a 63=30 70=09 71=02 74=04 75=04
+  LDN 05 nonzero: 61=60 63=64 70=01 71=02 74=04 75=04
+  LDN 06 nonzero: 70=0c 71=02 74=04 75=04
+  LDN 07 nonzero: 60=0a 61=10 62=0a 64=0a 65=20 71=01 72=20 73=38 75=04
+  LDN 08 nonzero: 
+  LDN 09 nonzero: 
+  LDN 0a nonzero: 71=02 74=04 75=04
+  LDN 0b nonzero: 
+  LDN 0c nonzero: 
+  LDN 0d nonzero: 
+  LDN 0e nonzero: 
+  LDN 0f nonzero: 
+  LDN 10 nonzero: 
+port 0x4e seq ['0x87', '0x1', '0x55', '0x55'] -> id 0xffff rev 0xff

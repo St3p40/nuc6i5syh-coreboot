@@ -1,0 +1,8 @@
+# flashrom layout for the NUC6i5SYB (8 MiB W25Q64FV)
+#
+# Only the BIOS region is ours; descriptor (0x0-0xfff), GbE (0x1000-0x2fff)
+# and ME (0x3000-0x1fffff) must never be written.
+#
+#   flashrom -p ch341a_spi -w coreboot.rom -l tools/flash_layout.txt -i bios
+#
+0x00200000:0x007fffff : "bios"

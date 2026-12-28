@@ -1,0 +1,40 @@
+## SPDX-License-Identifier: GPL-2.0-only
+
+if BOARD_INTEL_NUC6I5SYH
+
+config BOARD_SPECIFIC_OPTIONS
+	def_bool y
+	select BOARD_ROMSIZE_KB_8192
+	select HAVE_ACPI_RESUME
+	select HAVE_ACPI_TABLES
+	select MAINBOARD_HAS_LIBGFXINIT
+	select SOC_INTEL_COMMON_BLOCK_HDA_VERB
+	select SOC_INTEL_SKYLAKE
+	select SOC_INTEL_SKYLAKE_FORCE_SDCARD
+	select SOC_INTEL_SKYLAKE_SKIP_CSE_INIT
+
+config MAINBOARD_DIR
+	default "intel/nuc6i5syh"
+
+config MAINBOARD_PART_NUMBER
+	default "NUC6i5SYH"
+
+config MAINBOARD_FAMILY
+	string
+	default "Intel NUC"
+
+# DDR4 SO-DIMM SPD is 512 bytes.
+config DIMM_SPD_SIZE
+	default 512
+
+# The ME on this unit is not responding (no MEI PCI device). Keep HECI1
+# hidden at pre-boot like the other ME-less Skylake boards do.
+config DISABLE_HECI1_AT_PRE_BOOT
+	bool
+	default y
+
+# Real BIOS region from the stock descriptor (ifdtool -d): 0x200000-0x7fffff.
+config CBFS_SIZE
+	default 0x600000
+
+endif

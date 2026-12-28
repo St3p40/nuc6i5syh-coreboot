@@ -1,0 +1,10 @@
+CPU: ID 0x406e3, Processor Type 0x0, Family 0x6, Model 0x4e, Stepping 0x3
+Northbridge: 8086:1904 (6th generation (Skylake family) Core Processor (Mobile))
+Southbridge: 8086:9d48 (Sunrise Point-LP U Premium/Skylake)
+IGD: 8086:1926 (Intel(R) Iris Graphics 540)
+Trying to reveal Primary to Sideband Bridge (P2SB),
+let's hope the OS doesn't mind... done.
+SBREG_BAR = 0xfd000000 (MEM)
+
+Error mapping physical memory 0xfd000000[0x1000000]
+Hiding Primary to Sideband Bridge (P2SB).
