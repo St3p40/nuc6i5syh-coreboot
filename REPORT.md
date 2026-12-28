@@ -18,9 +18,9 @@ Images:
 
 ```
 BIOS only : coreboot/build/coreboot.rom
-            sha256 910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708
+            sha256 3ccbf2b7527439e0bc7401c114b3e048d0149851f12d5a34dd44373edf476e3e
 full 8 MiB: out/nuc6i5syb_coreboot_full.rom  (da1.bin + coreboot BIOS)
-            sha256 bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659
+            sha256 eceba4d30022b63347742dd515d9dc33e4b2b376134251752ff9070e89ff0c1d
 ```
 
 The port includes SoC-side workarounds in `patch/0001-soc-intel-skylake-nuc6i5syh.patch`
@@ -172,11 +172,12 @@ duty 128) cycled audibly; v3/v4 (userspace) were smooth but had to run in
 Linux; the same quiet curve now lives in firmware.
 
 Final image (rebuilt on the NUC itself from this repo, Arch gcc 16.2,
-2026-12-28) flashed and verified:
+2026-12-28; SDXC/FORCE_SDCARD and HAVE_ACPI_RESUME removed for upstream
+cleanliness) flashed and verified:
 
 ```
-BIOS only  910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708
-full 8 MiB bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659
+BIOS only  3ccbf2b7527439e0bc7401c114b3e048d0149851f12d5a34dd44373edf476e3e
+full 8 MiB eceba4d30022b63347742dd515d9dc33e4b2b376134251752ff9070e89ff0c1d
 ```
 
 The coreboot stages/config/FSP blobs are byte-identical to the earlier
@@ -208,10 +209,11 @@ by the SMM fan controller; `nuc-fan.service` is disabled/retired.
 
 ## Open issues
 
-1. **SDXC (00:1e.6) not exposed.** Diagnostic builds showed coreboot sees
+1. **SDXC (00:1e.6) not supported.** Diagnostic builds showed coreboot sees
    it (`8086:9d2d`, id `0x9d2d8086`) through FSP-S, all FspNotify phases and
-   finalize; it disappears only after the EDK2 payload runs, so the EDK2
-   payload is hiding/disabling the controller. Deferred.
+   finalize; it disappears only after the EDK2 payload runs. For upstream
+   cleanliness `sdxc` was removed from devicetree and the
+   `SOC_INTEL_SKYLAKE_FORCE_SDCARD` SoC hack was dropped (2026-12-28).
 2. GbE untested (no cable plugged); controller present, MAC preserved.
 
 ## Flash layout (confirmed)

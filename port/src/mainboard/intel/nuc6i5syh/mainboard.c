@@ -106,7 +106,8 @@ static void hwm_sio_enable(void)
 	/*
 	 * Start HWM monitoring and configure PWM2 as manual. FAN_CTL bit 7
 	 * selects active-high PWM polarity (0 = off, 255 = full speed).
-	 * Keep a safe 50% duty until the OS fan-control service runs.
+	 * Keep a safe 50% duty until the SMM fan controller takes over at the
+	 * end of coreboot (mainboard_smi_finalize).
 	 */
 	u8 cfg = hwm_read(0x00);
 	hwm_write(0x00, (cfg & 0x3e) | 0x01);

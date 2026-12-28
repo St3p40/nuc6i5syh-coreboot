@@ -1,8 +1,8 @@
 diff --git a/src/soc/intel/skylake/Kconfig b/src/soc/intel/skylake/Kconfig
-index beb6f13f..ffda9103 100644
+index beb6f13f..3b3ae453 100644
 --- a/src/soc/intel/skylake/Kconfig
 +++ b/src/soc/intel/skylake/Kconfig
-@@ -309,6 +309,21 @@ config SOC_INTEL_COMMON_LPSS_UART_CLK_N_VAL
+@@ -309,6 +309,13 @@ config SOC_INTEL_COMMON_LPSS_UART_CLK_N_VAL
  	hex
  	default 0xc35
  
@@ -13,31 +13,9 @@ index beb6f13f..ffda9103 100644
 +	  or non-functional, heci_reset() waits 15 seconds for a CSE that
 +	  will never answer.
 +
-+config SOC_INTEL_SKYLAKE_FORCE_SDCARD
-+	bool
-+	help
-+	  Force ScsSdCardEnabled in FSP-S. Some boards (e.g. the Intel
-+	  NUC6i5SYB) have SDXC enabled in the devicetree but the UPD is
-+	  overwritten with 0 because is_devfn_enabled() runs before device
-+	  enumeration. Enable only for boards that need it.
-+
  config CHIPSET_DEVICETREE
  	string
  	default "soc/intel/skylake/chipset.cb"
-diff --git a/src/soc/intel/skylake/chip.c b/src/soc/intel/skylake/chip.c
-index c84eb935..b8ea99c3 100644
---- a/src/soc/intel/skylake/chip.c
-+++ b/src/soc/intel/skylake/chip.c
-@@ -365,7 +365,8 @@ void platform_fsp_silicon_init_params_cb(FSPS_UPD *supd)
- 	params->ScsEmmcEnabled = is_devfn_enabled(PCH_DEVFN_EMMC);
- 	params->ScsEmmcHs400Enabled = config->ScsEmmcHs400Enabled;
- 
--	params->ScsSdCardEnabled = is_devfn_enabled(PCH_DEVFN_SDCARD);
-+	params->ScsSdCardEnabled = is_devfn_enabled(PCH_DEVFN_SDCARD) ||
-+		CONFIG(SOC_INTEL_SKYLAKE_FORCE_SDCARD);
- 
- 	if (!!params->ScsEmmcHs400Enabled && !!config->EmmcHs400DllNeed) {
- 		params->PchScsEmmcHs400DllDataValid =
 diff --git a/src/soc/intel/skylake/romstage/romstage.c b/src/soc/intel/skylake/romstage/romstage.c
 index 660440cb..12dd6d6c 100644
 --- a/src/soc/intel/skylake/romstage/romstage.c

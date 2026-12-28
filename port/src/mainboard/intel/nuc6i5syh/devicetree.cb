@@ -87,9 +87,6 @@ chip soc/intel/skylake
 			register "SataPortsEnable[0]" = "1"
 		end
 
-		# SDXC card reader (00:1e.6), mmc0 on stock firmware.
-		device ref sdxc on end
-
 		device ref heci1 on end
 		device ref smbus on end
 		device ref fast_spi on end

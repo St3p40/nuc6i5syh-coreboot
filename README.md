@@ -13,8 +13,11 @@ before); `tools/nuc-fan.py` + `tools/nuc-fan.service` are retired/disabled
 userspace NEC/NECX decoder (`tools/nuc-ir.py` + `tools/nuc-ir.service`,
 tested with the 24-key RGB LED strip remote; the in-kernel `ite-cir` driver
 is unreliable on this board). A live decoder is in `tools/nuc-ir-test.py`.
-The SD card reader is still not exposed. Internal flashing works (no clip);
-see `docs/FLASH_PLAN.md`.
+The SD card reader is not supported (the controller is hidden once the EDK2
+payload runs; the broken SDXC/`FORCE_SDCARD` code was removed) and S3 suspend
+is disabled (`HAVE_ACPI_RESUME` dropped). Internal flashing works (no clip);
+see `docs/FLASH_PLAN.md` and `docs/UPSTREAM.md` for the remaining gaps to
+upstream candidacy.
 
 **Boot time (coreboot):** warm boot **~1.9 s** to payload (`FspMemoryInit`
 0.12 s, `FspSiliconInit` 0.12 s); first boot after a flash **~11.6 s**
@@ -88,10 +91,14 @@ with the SMM fan controller, flashed and verified (warm boot 1.82 s):
 
 | File (build output, not tracked) | SHA-256 |
 |---|---|
-| `coreboot/build/coreboot.rom` (BIOS only) | `910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708` |
-| `out/nuc6i5syb_coreboot_full.rom` (full 8 MiB) | `bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659` |
+| `coreboot/build/coreboot.rom` (BIOS only) | `3ccbf2b7527439e0bc7401c114b3e048d0149851f12d5a34dd44373edf476e3e` |
+| `out/nuc6i5syb_coreboot_full.rom` (full 8 MiB) | `eceba4d30022b63347742dd515d9dc33e4b2b376134251752ff9070e89ff0c1d` |
 
-Earlier images: NUC-built without SMM fan = `9d816e1d5c625e4bdd0b4ef118ecd004b74e387beeb0e11358b9fd0bfccd6afb` / `28e9e1f69b814fd06c9a1485958373965b828084fb65d2360228764a9acf9be3`; Ubuntu 24.04
+Earlier images: first SMM build (with SDXC select and HAVE_ACPI_RESUME) =
+`910ac525f593522a02b915ac79407aa03c08584e1e005ca1e8178c02b37e4708` /
+`bf0746071eafe4088cf93ce901b71754304a710f52696506d015871750acc659`; NUC-built
+without SMM fan = `9d816e1d5c625e4bdd0b4ef118ecd004b74e387beeb0e11358b9fd0bfccd6afb` /
+`28e9e1f69b814fd06c9a1485958373965b828084fb65d2360228764a9acf9be3`; Ubuntu 24.04
 (gcc 13.3) build = `7abb9407e8daed0312abb97cca0715c7205877798366038ac24c3b2e3c4560a7` /
 `efa6be91eb4b278397cc8bf9de556a08c765a3f0f0e67d0f788606b299733445` (identical
 coreboot stages/FSP; EDK2 payload differs with the host compiler).
