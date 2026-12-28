@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Fan control for the Intel NUC6i5SYB (IT8607E HWM, PWM2 / fan2).
 
-Fan stays completely off while the smoothed CPU/PCH temperature is below
-65 C, then starts gently (~25% PWM) and ramps smoothly to full speed at
-90 C.  The EMA filter, rate-limited duty changes and a minimum on-time
-with hysteresis keep the fan from cycling under short CPU bursts.
-An instant-temperature safety override kicks in at 80 C.
+Fan stays completely off below 65 C (smoothed temperature).  At 65 C it
+starts very gently at duty 44 (~1.5k RPM) and follows a quiet piecewise
+curve: 70 C -> 60, 74 C -> 80, 78 C -> 112, 82 C -> 160, 86 C -> 216,
+90 C -> 255 (full speed).  Duty changes are rate-limited (8 steps/s), the
+temperature is EMA-filtered, and the fan stays on for at least 15 s with
+hysteresis (off below EMA 60 C) to avoid cycling on short CPU bursts.
+An instant-temperature safety override uses the hotter of EMA/instant
+above 82 C.
 """
 import glob
 import os
@@ -15,14 +18,25 @@ HWM_INDEX = 0x0A45
 HWM_DATA = 0x0A46
 FAN_ON_TEMP = 65.0
 FAN_OFF_TEMP = 60.0
-FAN_SAFETY_TEMP = 80.0
-FAN_MAX_TEMP = 90.0
-DUTY_START = 64
-DUTY_FULL = 255
+FAN_SAFETY_TEMP = 82.0
+DUTY_START = 44
 DUTY_STEP = 8
 MIN_ON_TIME = 15.0
 POLL_INTERVAL = 1.0
 TEMP_ALPHA = 0.15
+
+# Quiet piecewise-linear curve (temperature C, PWM duty 0..255).
+# Measured RPM: duty 44 ~ 1.5k, 80 ~ 2.6k, 112 ~ 3.3k, 160 ~ 4.25k,
+# 216 ~ 5.2k, 255 ~ 6.0k.
+CURVE = (
+    (65.0, 44.0),
+    (70.0, 60.0),
+    (74.0, 80.0),
+    (78.0, 112.0),
+    (82.0, 160.0),
+    (86.0, 216.0),
+    (90.0, 255.0),
+)
 
 fd = None
 
@@ -62,11 +76,12 @@ def read_temp():
 
 
 def target_duty(ctrl_temp):
-    if ctrl_temp <= FAN_ON_TEMP:
-        return DUTY_START
-    frac = min(max((ctrl_temp - FAN_ON_TEMP) /
-                   (FAN_MAX_TEMP - FAN_ON_TEMP), 0.0), 1.0)
-    return int(round(DUTY_START + frac * (DUTY_FULL - DUTY_START)))
+    if ctrl_temp <= CURVE[0][0]:
+        return int(round(CURVE[0][1]))
+    for (t0, d0), (t1, d1) in zip(CURVE, CURVE[1:]):
+        if ctrl_temp <= t1:
+            return int(round(d0 + (ctrl_temp - t0) * (d1 - d0) / (t1 - t0)))
+    return int(CURVE[-1][1])
 
 
 def main():

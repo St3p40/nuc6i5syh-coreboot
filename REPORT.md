@@ -148,21 +148,24 @@ monitoring, enables the tachometers (`FAN_MAIN_CTRL |= 0x70`) and sets
 `0x0a45/0x0a46`; PWM2 manual duty is register 0x6b (0 = off, 255 = full).
 Coreboot keeps a safe 50% duty until the OS service takes over.
 
-`/usr/local/sbin/nuc-fan.py` (from `tools/nuc-fan.py`, v3) runs as
+`/usr/local/sbin/nuc-fan.py` (from `tools/nuc-fan.py`, v4) runs as
 `nuc-fan.service`: it monitors `coretemp`/`pch_skylake` hwmon and keeps PWM2
 off (duty 0) while the EMA-smoothed temperature is below 65 °C. At 65 °C the
-fan starts gently at duty 64 and the duty ramps linearly (rate-limited to
-8 steps/s) to full speed (255) at 90 °C; an instant-temperature safety
-override jumps in at 80 °C. The fan switches off only when EMA <= 60 °C, the
+fan starts very gently at duty 44 (~1.5k RPM) and follows a quiet
+piecewise-linear curve: 70 °C -> 60, 74 °C -> 80, 78 °C -> 112, 82 °C -> 160,
+86 °C -> 216, 90 °C -> 255 (duty changes rate-limited to 8 steps/s; measured
+fan ~2.6k RPM at duty 80, ~3.3k at 112, ~4.25k at 160, ~5.2k at 216,
+~6.0k at 255). An instant-temperature safety override uses the hotter of
+EMA/instant above 82 °C. The fan switches off only when EMA <= 60 °C, the
 instant temperature is <= 65 °C and it has been on for at least 15 s, which
 prevents rapid on/off cycling under bursty CPU load. Only transitions and
 large duty changes are logged.
 
-Tested: idle fan 0 RPM; v1 (on/off at 65 °C, duty 128) cycled audibly under
-bursty load; v3 under a real pacman/dracut workload (load avg ~1.7, CPU
-66–75 °C) holds ~80–100 PWM (~2.8–3.2k RPM) with no chatter and goes back to
-0 RPM once the CPU cools below 60 °C EMA, while idling below 65 °C is still
-fanless. In-kernel `it87` 7.3.6 does not yet know IT8607; the service uses
+Tested (v4): idle fan 0 RPM; 4-thread load -> starts at EMA 65 °C
+(duty 44–45), holds ~1.5–2.6k RPM while CPU stays 70–73 °C (vs ~3.5–4.5k on
+the old linear v3 curve), then ramps down and switches off ~14 s after the
+load ends once EMA <= 60 °C. v1 (on/off at 65 °C, duty 128) cycled audibly;
+v3 was already smooth but noticeably louder in the 68–78 °C range. In-kernel `it87` 7.3.6 does not yet know IT8607; the service uses
 `/dev/port` directly and needs no extra module. Disable with
 `sudo systemctl disable --now nuc-fan.service` (coreboot then leaves the fan
 at 50%).
